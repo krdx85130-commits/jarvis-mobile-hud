@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>JARVIS MOBILE HUD</title>
+    <style>
+        :root { --red: #ff3c3c; --blue: #00f2ff; --glow: rgba(255, 60, 60, 0.4); }
+        
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; color: var(--red); font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+
+        /* Scanning Grid Background */
+        .grid { position: fixed; inset: 0; background-image: linear-gradient(rgba(255,0,0,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,0,0,0.05) 1px, transparent 1px); background-size: 30px 30px; z-index: 1; }
+
+        /* Main Viewport Container */
+        .container { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 20px; z-index: 10; }
+
+        /* SCALABLE HUD: Responsive size based on screen width/height */
+        .hud-stage { position: relative; width: 60vmin; height: 60vmin; display: flex; align-items: center; justify-content: center; margin-top: 10vh; }
+        
+        .ring { position: absolute; border-radius: 50%; border: 1.5px solid var(--red); box-shadow: 0 0 10px var(--glow); opacity: 0.7; }
+        .ring-1 { width: 100%; height: 100%; border-style: dashed; animation: rotate 15s linear infinite; }
+        .ring-2 { width: 80%; height: 80%; border-width: 3px; border-style: double; animation: rotate-rev 10s linear infinite; }
+        .ring-3 { width: 60%; height: 60%; border-top-color: transparent; border-bottom-color: transparent; animation: rotate 4s linear infinite; }
+        
+        .core { width: 35%; height: 35%; background: radial-gradient(circle, var(--red) 0%, transparent 80%); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 3.5vmin; color: white; text-shadow: 0 0 8px var(--red); z-index: 5; text-transform: uppercase; }
+
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes rotate-rev { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+
+        /* Thinking State (Blue) */
+        .thinking .ring { border-color: var(--blue); box-shadow: 0 0 15px var(--blue); }
+        .thinking .core { background: radial-gradient(circle, var(--blue) 0%, transparent 80%); text-shadow: 0 0 10px var(--blue); }
+
+        /* Panels for Mobile */
+        .log-panel { width: 100%; max-width: 400px; height: 15vh; background: rgba(15,0,0,0.8); border: 1px solid var(--red); padding: 10px; font-size: 12px; overflow-y: auto; color: #ff9999; margin-bottom: 10px; }
+
+        /* Interaction Dock */
+        .dock { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 8px; }
+        .input-row { display: flex; gap: 5px; }
+        input { flex: 1; background: #111; border: 1px solid var(--red); color: white; padding: 12px; border-radius: 8px; font-size: 16px; outline: none; }
+        
+        .btn-row { display: flex; gap: 5px; width: 100%; }
+        button { flex: 1; background: rgba(40,0,0,0.8); color: var(--red); border: 1px solid var(--red); padding: 12px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; }
+        button:active { background: var(--red); color: black; }
+
+        /* Adjustments for Very Small Phones */
+        @media (max-width: 380px) {
+            .hud-stage { width: 75vmin; height: 75vmin; }
+            .log-panel { font-size: 10px; }
+            button { padding: 10px; font-size: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="grid"></div>
+
+    <div class="container">
+        <div class="hud-stage" id="hud">
+            <div class="ring ring-1"></div>
+            <div class="ring ring-2"></div>
+            <div class="ring ring-3"></div>
+            <div class="core" id="status">JARVIS</div>
+        </div>
+
+        <div class="dock">
+            <div class="log-panel" id="log">
+                SYSTEM BOOT COMPLETE...<br>
+                READY FOR COMMANDS, SIR.
+            </div>
+
+            <div class="input-row">
+                <input type="text" id="userInput" placeholder="Command..." onkeydown="if(event.key==='Enter') handleInput()">
+                <button onclick="handleInput()" style="flex:0.3">SEND</button>
+            </div>
+
+            <div class="btn-row">
+                <button onclick="setKey()">🔑 API KEY</button>
+                <button onclick="startListening()">🎙️ ACTIVATE</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    let API_KEY = localStorage.getItem("jarvis_key") || "";
+    const logBox = document.getElementById("log");
+    const hud = document.getElementById("hud");
+
+    function log(t) { 
+        logBox.innerHTML += `<br>> ${t}`; 
+        logBox.scrollTop = logBox.scrollHeight; 
+    }
+
+    function setKey() {
+        let key = prompt("Paste Gemini API Key:", API_KEY);
+        if(key) { 
+            API_KEY = key; 
+            localStorage.setItem("jarvis_key", key); 
+            log("API Link Verified."); 
+        }
+    }
+
+    async function startListening() {
+        try {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) return alert("Browser not supported. Use Chrome Mobile.");
+            
+            const rec = new SpeechRecognition();
+            rec.onstart = () => { 
+                document.getElementById("status").innerText = "LISTENING";
+                hud.style.transform = "scale(1.1)";
+            };
+            rec.onresult = (e) => handleInput(e.results[0][0].transcript);
+            rec.onend = () => { 
+                document.getElementById("status").innerText = "JARVIS";
+                hud.style.transform = "scale(1)";
+            };
+            rec.start();
+        } catch (e) { alert("Mic Access Required."); }
+    }
+
+    function handleInput(val) {
+        let input = val || document.getElementById("userInput").value;
+        if(!input) return;
+        document.getElementById("userInput").value = "";
+        log(`<span style="color:white">SIR: ${input}</span>`);
+        
+        let cmd = input.toLowerCase();
+
+        // OFFLINE HELPERS
+        if(cmd.includes("open youtube")) { window.open("https://m.youtube.com"); return reply("YouTube mobile portal active."); }
+        if(cmd.includes("open google")) { window.open("https://google.com"); return reply("Accessing satellite data."); }
+        
+        // Math Engine
+        if(cmd.match(/[0-9]/) && cmd.match(/[+\-*/]/)) {
+            try {
+                let res = eval(cmd.replace(/[a-zA-Z]/g, ""));
+                return reply("Calculation complete: " + res);
+            } catch(e) {}
+        }
+
+        if(!API_KEY) return reply("I am in local mode. Please set an API key for advanced dialogue.");
+        askAI(input);
+    }
+
+    async function askAI(prompt) {
+        hud.classList.add("thinking");
+        document.getElementById("status").innerText = "THINKING";
+        
+        try {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: "You are JARVIS. Respond shortly (1 sentence). User: " + prompt }] }]
+                })
+            });
+
+            const data = await response.json();
+            reply(data.candidates[0].content.parts[0].text);
+        } catch (err) {
+            reply("Neural link failed, sir.");
+        } finally {
+            hud.classList.remove("thinking");
+            document.getElementById("status").innerText = "JARVIS";
+        }
+    }
+
+    function reply(text) {
+        log(`<span style="color:#00f2ff">JARVIS: ${text}</span>`);
+        const speech = new SpeechSynthesisUtterance(text);
+        window.speechSynthesis.speak(speech);
+    }
+</script>
+</body>
+</html>
