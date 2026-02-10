@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>JARVIS 2026 - FULL ACCESS</title>
+    <style>
+        :root { --red: #ff3c3c; --blue: #00f2ff; --glow: rgba(255, 60, 60, 0.4); }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; color: var(--red); font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+        
+        .grid { position: fixed; inset: 0; background-image: linear-gradient(rgba(255,0,0,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,0,0,0.05) 1px, transparent 1px); background-size: 30px 30px; z-index: 1; pointer-events: none; }
+
+        .container { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 20px; z-index: 10; }
+        
+        /* HUD UI */
+        .hud-stage { position: relative; width: 55vmin; height: 55vmin; display: flex; align-items: center; justify-content: center; margin-top: 5vh; }
+        .ring { position: absolute; border-radius: 50%; border: 1.5px solid var(--red); box-shadow: 0 0 10px var(--glow); opacity: 0.6; }
+        .ring-1 { width: 100%; height: 100%; border-style: dashed; animation: rotate 20s linear infinite; }
+        .ring-2 { width: 80%; height: 80%; border-width: 4px; border-style: double; animation: rotate-rev 12s linear infinite; }
+        .ring-3 { width: 60%; height: 60%; border-top-color: transparent; border-bottom-color: transparent; animation: rotate 5s linear infinite; }
+        .core { width: 35%; height: 35%; background: radial-gradient(circle, var(--red) 0%, transparent 80%); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 3.5vmin; color: white; text-shadow: 0 0 8px var(--red); z-index: 5; text-transform: uppercase; text-align: center; }
+
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes rotate-rev { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+        .thinking .ring { border-color: var(--blue); box-shadow: 0 0 15px var(--blue); }
+        .thinking .core { background: radial-gradient(circle, var(--blue) 0%, transparent 80%); text-shadow: 0 0 10px var(--blue); }
+
+        /* PANELS */
+        .log-panel { width: 100%; max-width: 450px; height: 15vh; background: rgba(15,0,0,0.95); border: 1px solid var(--red); padding: 10px; font-size: 12px; overflow-y: auto; color: #ff9999; border-radius: 5px; }
+        .dock { width: 100%; max-width: 450px; display: flex; flex-direction: column; gap: 8px; padding-bottom: 15px; }
+        .input-row { display: flex; gap: 8px; }
+        input { flex: 1; background: #111; border: 1px solid var(--red); color: white; padding: 15px; border-radius: 12px; font-size: 16px; outline: none; }
+        button { background: rgba(50,0,0,0.9); color: var(--red); border: 1px solid var(--red); padding: 12px; border-radius: 10px; font-weight: bold; font-size: 11px; cursor: pointer; }
+        button:active { background: var(--red); color: black; }
+    </style>
+</head>
+<body>
+
+    <div class="grid"></div>
+
+    <div class="container">
+        <div class="hud-stage" id="hud">
+            <div class="ring ring-1"></div>
+            <div class="ring ring-2"></div>
+            <div class="ring ring-3"></div>
+            <div class="core" id="status">JARVIS<br><span style="font-size: 8px;">STABLE v2.5</span></div>
+        </div>
+
+        <div class="dock">
+            <div class="log-panel" id="log">PROTOCOLS INITIALIZED...<br>MIC READY.</div>
+            <div class="input-row">
+                <input type="text" id="userInput" placeholder="Awaiting command..." onkeydown="if(event.key==='Enter') handleInput()">
+                <button onclick="handleInput()" style="flex:0.3">SEND</button>
+            </div>
+            <div style="display:flex; gap:5px;">
+                <button onclick="setKey()" style="flex:1">🔑 API</button>
+                <button onclick="startListening()" style="flex:2">🎙️ START VOICE LINK</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    let API_KEY = localStorage.getItem("jarvis_key") || "";
+    const logBox = document.getElementById("log");
+    const hud = document.getElementById("hud");
+
+    function log(t) { 
+        logBox.innerHTML += `<br>> ${t}`; 
+        logBox.scrollTop = logBox.scrollHeight; 
+    }
+
+    // --- NEW: FULL APP OPENING PROTOCOL ---
+    function openApp(appName) {
+        const query = appName.toLowerCase();
+        
+        // Android Intent Database
+        const appDatabase = {
+            "youtube": "intent://#Intent;package=com.google.android.youtube;scheme=https;end",
+            "whatsapp": "intent://send#Intent;package=com.whatsapp;end",
+            "facebook": "intent://#Intent;package=com.facebook.katana;end",
+            "instagram": "intent://#Intent;package=com.instagram.android;end",
+            "spotify": "intent://#Intent;package=com.spotify.mobile.android.ui;end",
+            "telegram": "intent://#Intent;package=org.telegram.messenger;end",
+            "camera": "intent://#Intent;action=android.media.action.STILL_IMAGE_CAMERA;end",
+            "maps": "intent://#Intent;package=com.google.android.apps.maps;end",
+            "gmail": "intent://#Intent;package=com.google.android.gm;end"
+        };
+
+        let target = "";
+        for (let key in appDatabase) {
+            if (query.includes(key)) {
+                target = appDatabase[key];
+                break;
+            }
+        }
+
+        if (target) {
+            log(`Opening ${query}...`);
+            reply(`Opening ${query} now, sir.`);
+            // Redirect using Intent
+            setTimeout(() => { window.location.href = target; }, 500);
+        } else {
+            log(`App not in database. Attempting Google Search.`);
+            reply(`I don't have a direct link for ${query}, sir. Searching instead.`);
+            window.open(`https://www.google.com/search?q=open+${query}`, "_blank");
+        }
+    }
+
+    // --- SPEECH RECOGNITION FIX ---
+    function startListening() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) return log("Error: Browser does not support speech.");
+        
+        const recognition = new SpeechRecognition();
+        recognition.onstart = () => { document.getElementById("status").innerText = "LISTENING"; };
+        recognition.onresult = (e) => handleInput(e.results[0][0].transcript);
+        recognition.onerror = (e) => log("Mic Error: " + e.error);
+        recognition.onend = () => { document.getElementById("status").innerHTML = "JARVIS<br><span style='font-size:8px;'>STABLE v2.5</span>"; };
+        
+        recognition.start();
+    }
+
+    // --- COMMAND HANDLER ---
+    function handleInput(val) {
+        let input = val || document.getElementById("userInput").value;
+        if(!input) return;
+        document.getElementById("userInput").value = "";
+        log(`<span style="color:white">USER: ${input}</span>`);
+        
+        // Check for "Open" command
+        if (input.toLowerCase().startsWith("open")) {
+            const app = input.toLowerCase().replace("open", "").trim();
+            openApp(app);
+            return;
+        }
+
+        if(!API_KEY) return reply("Neural link offline. Please set API Key.");
+        askAI(input);
+    }
+
+    // --- AI PROTOCOL WITH AUTO-RETRY ---
+    async function askAI(prompt, retryCount = 0) {
+        hud.classList.add("thinking");
+        document.getElementById("status").innerText = "THINKING";
+        
+        const URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${API_KEY}`;
+
+        try {
+            const response = await fetch(URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ contents: [{ parts: [{ text: "Respond as JARVIS in 1 short sentence: " + prompt }] }] })
+            });
+
+            const data = await response.json();
+
+            if (data.error) {
+                // Handle Rate Limits (429) or Neural Errors
+                if ((data.error.code === 429 || data.error.message.includes("saturated")) && retryCount < 2) {
+                    log("Neural link saturated. Retrying in 3 seconds...");
+                    setTimeout(() => askAI(prompt, retryCount + 1), 3000);
+                } else {
+                    log(`<span style="color:yellow">SYSTEM ERROR: ${data.error.message}</span>`);
+                    reply("Neural link failed, sir. Please wait 30 seconds.");
+                }
+            } else {
+                reply(data.candidates[0].content.parts[0].text);
+            }
+        } catch (err) {
+            log("Connection error. Server unreachable.");
+            reply("Link failed.");
+        } finally {
+            hud.classList.remove("thinking");
+            document.getElementById("status").innerHTML = "JARVIS<br><span style='font-size:8px;'>STABLE v2.5</span>";
+        }
+    }
+
+    function reply(text) {
+        log(`<span style="color:#00f2ff">JARVIS: ${text}</span>`);
+        const utter = new SpeechSynthesisUtterance(text);
+        window.speechSynthesis.speak(utter);
+    }
+
+    function setKey() {
+        let key = prompt("Enter Gemini API Key:", API_KEY);
+        if(key) { API_KEY = key.trim(); localStorage.setItem("jarvis_key", API_KEY); log("API Key Saved."); }
+    }
+</script>
+</body>
+    </html>
